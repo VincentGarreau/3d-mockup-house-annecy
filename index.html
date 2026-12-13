@@ -32,6 +32,11 @@ header .meta b{font-family:var(--f-num);font-weight:500;color:var(--ink)}
 .stage{position:relative;min-width:0;min-height:0;background:var(--scene)}
 #view{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none}
 .labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.ideas-hint{margin:0 0 10px;font-size:12px;color:var(--muted);line-height:1.4}
+.idea{display:grid;gap:4px;margin:0 0 12px}
+.idea label{font-weight:600;font-size:13px}
+.idea select{font:13px var(--f-ui);color:var(--ink);background:var(--chip);border:1px solid var(--line);border-radius:4px;padding:5px 6px;width:100%}
+.idea small{font-size:11.5px;color:var(--muted);line-height:1.4}
 .wl{font:500 10px var(--f-num);color:var(--ink);background:color-mix(in srgb,var(--panel) 84%,transparent);border:1px solid color-mix(in srgb,var(--accent) 50%,transparent);border-radius:2px;padding:0 3px;white-space:nowrap;pointer-events:none}
 .lab{font-family:var(--f-ui);font-size:11.5px;line-height:1.2;text-align:center;color:var(--ink);
   background:color-mix(in srgb,var(--panel) 86%,transparent);border:1px solid var(--line);border-radius:3px;padding:2px 6px;white-space:nowrap}
@@ -311,6 +316,11 @@ aside h2{margin:0 0 8px;font-size:11px;font-weight:600;letter-spacing:.08em;text
     </section>
     <section id="detail-wrap" hidden>
       <div class="detail" id="detail"></div>
+    </section>
+    <section class="ideas">
+      <h2>Idées d'aménagement</h2>
+      <p class="ideas-hint">Pour chaque chambre, choisissez une idée : ses meubles changent en 3D et sur le plan 2D. « Actuel » remet le mobilier en place aujourd'hui.</p>
+      <div id="ideas"></div>
     </section>
     <section>
       <h2>Pièces (plan promoteur)</h2>
@@ -2651,6 +2661,75 @@ function resize(){
 new ResizeObserver(resize).observe(stage);
 
 loadLayout(); rebuildAll();
+// Idées d'aménagement par chambre : l'aménagement actuel reste toujours disponible (items: null = mobilier par défaut de la pièce)
+const CHEVET = { w: 0.45, d: 0.40, h: 0.5, c:'#d8c3a0', name:'Chevet' };
+const IDEAS = {
+  ch1: [
+    { id:'actuel', name:'Actuel (photos)', text:"Lit 140 sous le rampant, tête sous le Velux, étagère basse, tabouret et banc près de la porte.", items: null },
+    { id:'bebe', name:'Chambre bébé', text:"Lit bébé contre le mur de la salle de bains, table à langer contre le mur de la chambre 2, fauteuil d'allaitement sous le Velux ; le grand placard pour ses affaires.",
+      items: [ P('litbebe', 955, 734, 0), P('commode', 789.5, 721, Math.PI / 2, { name:'Table à langer' }),
+               P('fauteuil', 862, 703, Math.PI, { w: 0.75, d: 0.75, h: 0.85, c:'#e7dcc8', name:"Fauteuil d'allaitement" }) ] },
+    { id:'lit160-est', name:'Lit 160, tête contre le mur est', text:"Lit 160 × 200 dans la partie haute avec deux chevets ; 1 m de passage au pied du lit, ≈ 95 cm devant le placard.",
+      items: [ P('lit160', 905.6, 708.5, -Math.PI / 2, { name:'Lit 160 × 200' }), P('tableBasse', 964.5, 634.5, Math.PI / 2, CHEVET), P('tableBasse', 964.5, 782.5, Math.PI / 2, CHEVET) ] },
+    { id:'lit160-ouest', name:'Lit 160, tête contre le mur ouest', text:"Lit 160 × 200 contre le mur de la chambre 2 avec deux chevets ; le coin du Velux reste libre.",
+      items: [ P('lit160', 844.4, 708.5, Math.PI / 2, { name:'Lit 160 × 200' }), P('tableBasse', 785.6, 634.5, Math.PI / 2, CHEVET), P('tableBasse', 785.6, 782.5, Math.PI / 2, CHEVET) ] }
+  ],
+  ch2: [
+    { id:'actuel', name:'Actuel (photos)', text:"Lit 140 tête au mur du bas, armoire à côté de la fenêtre, fauteuil et bureau-commode.", items: null },
+    { id:'parents-a', name:'Parents : lit 160 face à la fenêtre', text:"Tête de lit contre le mur de la chambre 1, deux chevets, armoire dans l'angle près du radiateur ; ≈ 80 cm au pied du lit.",
+      items: [ P('lit160', 687.7, 733.5, -Math.PI / 2, { name:'Lit 160 × 200' }), P('tableBasse', 746.5, 660.5, Math.PI / 2, CHEVET), P('tableBasse', 746.5, 806.5, Math.PI / 2, CHEVET),
+               P('armoire', 598, 913, Math.PI, { w: 0.82, d: 0.5, h: 1.78, c:'#c9b08c', name:'Armoire miroir' }) ] },
+    { id:'parents-b', name:'Parents : lit 160 contre la façade', text:"Tête de lit contre la façade (basse, sous l'appui de la fenêtre), deux chevets, armoire dans l'angle ; ≈ 80 cm au pied du lit.",
+      items: [ P('lit160', 639.4, 733.5, Math.PI / 2, { h: 0.6, name:'Lit 160 × 200 (tête de lit basse)' }), P('tableBasse', 580.6, 660.5, Math.PI / 2, CHEVET), P('tableBasse', 580.6, 806.5, Math.PI / 2, CHEVET),
+               P('armoire', 598, 913, Math.PI, { w: 0.82, d: 0.5, h: 1.78, c:'#c9b08c', name:'Armoire miroir' }) ] }
+  ],
+  ch3: [
+    { id:'actuel', name:'Actuel (photos)', text:"Lit 140 le long des placards sous le rampant, table d'appoint, portant, étagère et tiroirs près de la porte.",
+      items: [ P('lit140', 519, 1359, Math.PI / 2, { h: 0.55, c:'#eef0f2', name:'Lit 140 × 190 (blanc)' }), P('tableBasse', 470, 1195, 0, { w: 0.45, d: 0.35, h: 0.65, c:'#222428', name:"Table d'appoint" }),
+               P('armoire', 560, 1130, 0, { w: 1.4, d: 0.45, h: 1.7, c:'#3b3f45', name:'Portant à vêtements' }),
+               P('biblio', 681, 1250, -Math.PI / 2, { w: 0.9, d: 0.4, h: 1.8, c:'#d8c3a0', name:'Étagère penderie' }), P('commode', 679, 1325, -Math.PI / 2, { w: 0.8, d: 0.45, h: 0.8, c:'#f4f4f2', name:'Tiroirs blancs' }) ] },
+    { id:'lit140-bureau', name:'Lit 140 + bureau (1re piste)', text:"Lit 140 avec tête de lit contre le mur de la salle d'eau, un chevet, bureau contre la façade après la fenêtre, portant dans la niche.", items: null },
+    { id:'amis-a', name:'Amis / bureau : lit 160 côté salle d’eau', text:"Lit 160 × 200 contre le mur de la salle d'eau, deux chevets (le second sous la pente), bureau contre la façade ; ≈ 90 cm pour la chaise.",
+      items: [ P('lit160', 622.7, 1294.5, -Math.PI / 2, { name:'Lit 160 × 200' }), P('tableBasse', 681.5, 1221.5, Math.PI / 2, CHEVET), P('tableBasse', 681.5, 1368, Math.PI / 2, CHEVET),
+               P('bureau', 472, 1236, Math.PI / 2, { w: 1.4, d: 0.6, h: 0.75, c:'#e9e4da', name:'Bureau 140 × 60' }), P('ecranPC', 454, 1236, Math.PI / 2), P('chaiseBureau', 512, 1236, -Math.PI / 2),
+               P('armoire', 499, 1072, 0, { w: 1.3, d: 0.45, h: 1.7, c:'#3b3f45', name:'Portant à vêtements' }) ] },
+    { id:'amis-b', name:'Amis / bureau : lit 160 contre la façade', text:"Lit 160 × 200 contre la façade juste après la fenêtre, entièrement au-dessus de 1,80 m, deux chevets ; bureau contre le mur de la salle d'eau, ≈ 95 cm de dégagement.",
+      items: [ P('lit160', 522.4, 1273.5, Math.PI / 2, { name:'Lit 160 × 200' }), P('tableBasse', 463.5, 1200, Math.PI / 2, CHEVET), P('tableBasse', 463.5, 1347, Math.PI / 2, CHEVET),
+               P('bureau', 674.5, 1264, -Math.PI / 2, { w: 1.4, d: 0.6, h: 0.75, c:'#e9e4da', name:'Bureau 140 × 60' }), P('ecranPC', 692.5, 1264, -Math.PI / 2), P('chaiseBureau', 634.5, 1264, Math.PI / 2),
+               P('armoire', 499, 1072, 0, { w: 1.3, d: 0.45, h: 1.7, c:'#3b3f45', name:'Portant à vêtements' }) ] }
+  ]
+};
+const IDEA_KEY = 'duplex-bergeronnette-idees-v1';
+const IDEA_DEF = Object.fromEntries(Object.entries(IDEAS).map(([k, v]) => [k, (v.find(i => !i.items) || v[0]).id]));
+let IDEA_SEL = { ...IDEA_DEF };
+try { Object.assign(IDEA_SEL, JSON.parse(localStorage.getItem(IDEA_KEY) || '{}')); } catch (e) {}
+const inRoom = (rid, it) => { const r = ROOM[rid]; return Math.abs(it.lvl - r.lvl) < 0.5 && inPoly(r.poly, it.x * S + OX, it.z * S + OY); };
+function applyIdea(rid, id){
+  const v = IDEAS[rid].find(v => v.id === id); if (!v) return;
+  for (const it of layout.filter(it => inRoom(rid, it))) { const g = itemObj.get(it.id); if (g) G.furn.remove(g); itemObj.delete(it.id); }
+  layout = layout.filter(it => !inRoom(rid, it));
+  const add = (v.items || DEFAULT_LAYOUT).map(normalize).filter(Boolean).filter(it => inRoom(rid, it));
+  layout.push(...add); add.forEach(rebuildItem); selectItem(null); saveLayout();
+  IDEA_SEL[rid] = id; try { localStorage.setItem(IDEA_KEY, JSON.stringify(IDEA_SEL)); } catch (e) {}
+  if (window.__p2rebuild) window.__p2rebuild();
+}
+function renderIdeas(){
+  const box = $('ideas'); box.innerHTML = '';
+  for (const rid of Object.keys(IDEAS)) {
+    const wrap = document.createElement('div'); wrap.className = 'idea';
+    const sel = document.createElement('select'); sel.id = 'idea-' + rid;
+    for (const v of IDEAS[rid]) { const o = document.createElement('option'); o.value = v.id; o.textContent = v.name; sel.append(o); }
+    sel.value = IDEA_SEL[rid] || IDEA_DEF[rid];
+    const lab = document.createElement('label'); lab.htmlFor = sel.id; lab.textContent = ROOM[rid].name;
+    const txt = document.createElement('small');
+    const upd = () => { txt.textContent = (IDEAS[rid].find(v => v.id === sel.value) || {}).text || ''; };
+    sel.addEventListener('change', () => { applyIdea(rid, sel.value); upd(); });
+    upd(); wrap.append(lab, sel, txt); box.append(wrap);
+  }
+}
+renderIdeas();
+$('lay-reset').addEventListener('click', () => { IDEA_SEL = { ...IDEA_DEF }; try { localStorage.setItem(IDEA_KEY, JSON.stringify(IDEA_SEL)); } catch (e) {} renderIdeas(); });
+
 readTheme(); applySun();
 camera.position.set(C0[0] + 9.5, 13.5, C0[2] + 13.5); controls.target.set(...C0);
 resize();
