@@ -841,13 +841,15 @@ box(EQ, 1269, 560, 1313, 641, 1.84, 1.87, MAT.black);   // tablette noire sur le
 // Porte du bureau / salon vers le dégagement (pignon ouest) : encadrement blanc côté salon
 box(EQ, 906, 1141, 909, 1144, HIGH, HIGH + 2.1, MAT.white); box(EQ, 906, 1199, 909, 1202, HIGH, HIGH + 2.1, MAT.white);
 box(EQ, 906, 1141, 909, 1202, HIGH + 2.04, HIGH + 2.1, MAT.white);
-// Chambre 2 : placards bas sous le rampant nord (portes blanches, joints verticaux), tablette à photos au-dessus
-{ const Y = 605, x0 = 564, x1 = 763, n = 4, pw = (x1 - x0) / n, seam = M(0x9aa0a6), ledge = M(0xf4f4f2);
+// Chambre 2 : placards bas sous le rampant nord (portes blanches, joints verticaux), tablette à photos au-dessus ;
+// caissons de ≈ 65 cm de profondeur, façade avancée comme sur le plan (« PL »)
+{ const Y = 642.5, x0 = 564, x1 = 763, n = 4, pw = (x1 - x0) / n, seam = M(0x9aa0a6), ledge = M(0xf4f4f2);
+  box(EQ, x0, 601, x1, Y, 0, 0.93, MAT.white);                                         // caissons, jusqu'au mur bas
   box(EQ, x0, Y, x1, Y + 2.5, 0.06, 0.93, MAT.white);                                   // façade
   box(EQ, x0, Y, x1, Y + 3, 0, 0.06, M(0xe8e8e6));                                      // plinthe
   for (let i = 1; i < n; i++) box(EQ, x0 + i * pw - 0.4, Y + 2.5, x0 + i * pw + 0.4, Y + 2.9, 0.07, 0.92, seam, false);
   for (let i = 0; i < n; i++) { const hx = x0 + (i + 0.5) * pw + (i % 2 ? -pw * 0.36 : pw * 0.36); box(EQ, hx - 0.6, Y + 2.5, hx + 0.6, Y + 3.6, 0.42, 0.62, MAT.steel, false); }
-  box(EQ, x0, Y - 1, x1, Y + 9, 0.93, 0.96, ledge);                                      // tablette à photos
+  box(EQ, x0, 601, x1, Y + 3.5, 0.93, 0.96, ledge);                                      // dessus : tablette à photos
 }
 // Chambre 3 : placards bas sous le rampant sud, sur toute la longueur (photo : six portes blanches à joints verticaux,
 // tablette blanche au-dessus avec quelques photos), et entrée d'air en haut de la grande fenêtre du pignon
@@ -1143,7 +1145,7 @@ const DEFAULT_LAYOUT = [
   P('pouf', 937, 790, 0, { c:'#4a4d52', name:'Tabouret' }), P('table', 785, 728, Math.PI / 2, { w: 1.0, d: 0.36, h: 0.45, c:'#222428', name:'Banc métal' }),
   // Chambre 2 : fenêtre haute au sud du pignon ouest ; lit tête au mur sud (mur photos) ; armoire à côté de la fenêtre ; fauteuil sous le rampant ; bureau-commode côté porte
   P('lit140', 629, 861, Math.PI, { d: 1.9, h: 0.55, c:'#2b2f45', name:'Lit 140 × 190' }), P('armoire', 581, 703, Math.PI / 2, { w: 0.82, d: 0.5, h: 1.78, c:'#c9b08c', name:'Armoire miroir' }),
-  P('fauteuil', 640, 655, Math.PI / 3, { w: 0.72, d: 0.72, h: 0.75, c:'#2b2d31', name:'Fauteuil cabriolet' }), P('commode', 744, 715, -Math.PI / 2, { w: 1.3, d: 0.5, h: 0.8, c:'#cdb79a', name:'Bureau / commode' }),
+  P('fauteuil', 640, 678, Math.PI / 3, { w: 0.72, d: 0.72, h: 0.75, c:'#2b2d31', name:'Fauteuil cabriolet' }), P('commode', 744, 715, -Math.PI / 2, { w: 1.3, d: 0.5, h: 0.8, c:'#cdb79a', name:'Bureau / commode' }),
   // Chambre 3 : porte-fenêtre au nord du pignon
   // (projet) tête de lit contre le mur de la salle d'eau, seul mur pleine hauteur assez long ; lit poussé dans l'angle côté porte,
   // tout entier au-dessus de 1,80 m ; chevet côté pente ; bureau contre la façade juste après la fenêtre ; portant dans la niche
@@ -1176,7 +1178,7 @@ const DEFAULT_LAYOUT = [
   P('commode', 1447, 1180, -Math.PI / 2, { w: 0.78, d: 0.4, h: 0.72, c:'#cfd2d5', name:'Petit meuble gris' }),
   P('fauteuil', 1392, 1232, -Math.PI / 2 - 0.4, { name:'Fauteuil jaune' })
 ];
-const STORE_KEY = 'duplex-bergeronnette-amenagement-v34';
+const STORE_KEY = 'duplex-bergeronnette-amenagement-v35';
 let layout = [], uid = 1;
 function levelAt(x, z){ const px = x * S + OX, py = z * S + OY; const r = ROOMS.find(r => inPoly(r.poly, px, py)); return r ? r.lvl : 0; }
 function normalize(it){
