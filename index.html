@@ -149,6 +149,27 @@ aside h2{margin:0 0 8px;font-size:11px;font-weight:600;letter-spacing:.08em;text
   #minimap{width:140px;height:105px}
   .hud-info{max-width:calc(100% - 180px)}
 }
+.plan2d{position:absolute;inset:0;z-index:3;background:#fff;display:flex;flex-direction:column}
+.plan2d[hidden]{display:none}
+.plan2d svg{flex:1;min-height:0;width:100%;cursor:grab;touch-action:none;user-select:none}
+.plan2d svg:active{cursor:grabbing}
+.p2-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:8px 12px;border-top:1px solid #d6dade;font-size:12px;color:#3b424a;background:#fafafa}
+.p2-bar label{display:flex;align-items:center;gap:5px;cursor:pointer}
+.p2-key{display:flex;align-items:center;gap:6px}
+.p2-key i{width:16px;height:11px;border:1px solid #9aa3ad;display:inline-block}
+.p2-key .k-low{background:#eef2f7}.p2-key .k-high{background:#fbf4e6}
+.p2-key .k-hatch{background:repeating-linear-gradient(45deg,#e2e6ea 0 3px,#9aa3ad 3px 4px)}
+.p2-key .k-up{border:1.5px dashed #7b838c;background:none}
+.p2-zoom{margin-left:auto;display:flex;gap:4px}
+.p2-zoom button{font:500 12.5px var(--f-ui);color:#1e2227;background:#fff;border:1px solid #c9ced3;border-radius:4px;padding:4px 10px;cursor:pointer}
+.p2-zoom button:hover{border-color:#5b646e}
+.p2-lab{font-family:var(--f-ui);fill:#1e2227;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+.p2-lab .n{font-size:16px;font-weight:600}.p2-lab .ns{font-size:12.5px;font-weight:600}
+.p2-lab .a{font-size:13px;font-family:var(--f-num)}.p2-lab .s{font-size:11.5px;fill:#5b646e}
+.p2-sc{font:12px var(--f-ui);fill:#1e2227}
+.p2-item:hover polygon{stroke:#b9821a}
+.views{z-index:4}
+.stage.p2on .hint,.stage.p2on .labels{visibility:hidden}
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
 </style>
 
@@ -163,6 +184,7 @@ aside h2{margin:0 0 8px;font-size:11px;font-weight:600;letter-spacing:.08em;text
     <div class="views" role="group" aria-label="Points de vue">
       <button id="v-all" aria-pressed="true">Ensemble</button>
       <button id="v-top" aria-pressed="false">Plan (dessus)</button>
+      <button id="v-plan" aria-pressed="false">Plan 2D</button>
       <label class="pick"><span class="sr">Visiter une pièce</span>
         <select id="room-pick" aria-label="Visiter une pièce">
           <option value="">Pièces…</option>
@@ -201,6 +223,16 @@ aside h2{margin:0 0 8px;font-size:11px;font-weight:600;letter-spacing:.08em;text
           <button id="tour-stop" title="Quitter la visite guidée">Quitter</button>
         </div>
         <div class="tour-prog"><i id="tour-prog"></i></div>
+      </div>
+    </div>
+    <div class="plan2d" id="plan2d" hidden>
+      <svg id="p2-svg" role="img" aria-label="Plan 2D du duplex, à l'échelle"></svg>
+      <div class="p2-bar">
+        <label><input type="checkbox" id="p2-furn" checked> Mobilier</label>
+        <label><input type="checkbox" id="p2-low" checked> Zones sous 1,80 m</label>
+        <span class="p2-key"><i class="k-low"></i>Niveau séjour</span><span class="p2-key"><i class="k-high"></i>Niveau haut</span>
+        <span class="p2-key"><i class="k-hatch"></i>Sous 1,80 m</span><span class="p2-key"><i class="k-up"></i>En hauteur (mezzanine, Velux, meubles hauts)</span>
+        <span class="p2-zoom"><button id="p2-out" aria-label="Dézoomer">−</button><button id="p2-in" aria-label="Zoomer">+</button><button id="p2-fit">Ajuster</button></span>
       </div>
     </div>
     <div class="hint" id="hint">Glisser pour tourner · clic droit ou deux doigts pour déplacer · molette pour zoomer · clic sur une pièce pour la visiter</div>
@@ -315,7 +347,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 
 /* ---------- Données du plan (pixels du plan scanné, 72 px = 1 m) ---------- */
-const S = 72, OX = 1060, OY = 1010, K = 0.79;   // K : pente des rampants (~38°)
+const S = 70, OX = 1060, OY = 1010, K = 0.79;   // S : pixels du plan par mètre, calé sur les cotes du plan (3,65 · 4,59 · 3,00 m) ; K : pente des rampants (~38°)
+const SV = 72;   // pentes et hauteurs : gardées telles que relevées point par point avant le recalage de l'échelle
 const HIGH = 1.70;                                // niveau bureau au-dessus du séjour
 const X = x => (x - OX) / S, Z = y => (y - OY) / S;
 
@@ -342,7 +375,7 @@ const ROOMS = [
     text:"Grande pièce sous deux pans de toit : mur sud‑est haut (≈ 3,30 m) et faîtage tout près, vers 3,60 m, long rampant au nord‑ouest avec deux Velux (soleil en fin de journée l'été). Fenêtre dans le pignon sud‑ouest, porte vers le dégagement dans le pignon nord‑est, deux ouvertures sur le séjour. Toute la bande nord‑ouest (13,70 m²) est sous 1,80 m." },
   { id:'ch3', name:'Chambre 3', lvl:HIGH, floor:'oak', base:'12,72', low:'4,20', poly:[[445,1040],[553,1040],[553,1100],[655,1100],[655,1200],[700,1200],[700,1420],[445,1420]], cap:3.4,
     planes:[{ax:'y',at:1420,dir:-1,h:0.89},{ax:'y',at:1100,dir:1,h:2.5}], lab:[565,1250],
-    text:"Porte‑fenêtre dans le pignon nord‑est (vue sur le parking et la montagne), lit le long des placards bas sous le rampant nord‑ouest, panne en bois apparente." },
+    text:"Porte‑fenêtre dans le pignon nord‑est (vue sur le parking et la montagne), placards bas sous le rampant nord‑ouest, panne en bois apparente. Aménagement proposé : tête de lit contre le mur de la salle d'eau (seul mur pleine hauteur assez long), bureau contre la façade juste après la fenêtre." },
   { id:'rgt', name:'Rangement / dressing', lvl:HIGH, floor:'oak', base:'6,88', low:'—', poly:[[553,945],[728,945],[728,1100],[553,1100]], cap:5.0, planes:[{ax:'y',at:945,dir:1,h:3.12},{ax:'y',at:1100,dir:-1,h:4.67}], lab:[640,1020],
     text:"Aménagé en dressing, avec une échelle vers une petite mezzanine de couchage. Cette mezzanine n'est pas au plan : à vérifier dans l'état descriptif de division." },
   { id:'dgt2', name:'Dégagement', lvl:HIGH, floor:'oak', base:'3,15', low:'—', poly:[[655,1100],[728,1100],[728,1140],[905,1140],[905,1200],[655,1200]], cap:2.5, lab:[800,1170], small:true,
@@ -375,36 +408,36 @@ const VELUX = [ {r:'ch1',x:840,y:625,w:.78,l:.98}, {r:'sdb1',x:1030,y:600,w:.55,
 // pente d'un pan, éventuellement variable selon x (pan côté fenêtre qui s'adoucit vers le cellier)
 // hauteur d'un pan à une position ; « brk » : le pan côté fenêtre est doux jusqu'à y = brk[0], puis se redresse
 function planeH(p, x, y){ const k = p.k ?? K;
-  if (p.brk && p.ax === 'y' && y > p.brk[0]) return p.h + k * (p.brk[0] - p.at) * p.dir / S + p.brk[1] * (y - p.brk[0]) * p.dir / S;
-  return p.h + k * (((p.ax === 'x' ? x : y) - p.at) * p.dir) / S; }
+  if (p.brk && p.ax === 'y' && y > p.brk[0]) return p.h + k * (p.brk[0] - p.at) * p.dir / SV + p.brk[1] * (y - p.brk[0]) * p.dir / SV;
+  return p.h + k * (((p.ax === 'x' ? x : y) - p.at) * p.dir) / SV; }
 function ceilAt(room, x, y){
   let h = room.cap ?? 2.5;
   for (const p of room.planes || []) {
-    const d = ((p.ax === 'x' ? x : y) - p.at) * p.dir / S;
+    const d = ((p.ax === 'x' ? x : y) - p.at) * p.dir / SV;
     h = Math.min(h, planeH(p, x, y));
   }
   const gb = room.gable;    // pignon nord : faîtage incliné qui descend du poteau jusqu'au-dessus de la fenêtre
   if (gb) {
     const t = Math.max(0, (y - gb.y0) / (gb.y1 - gb.y0)), ridge = gb.r0 + (gb.r1 - gb.r0) * t, xr = gb.x0 + (gb.x1 - gb.x0) * Math.min(1, t);
-    const g = ridge - gb.s * Math.abs(x - xr) / S;
+    const g = ridge - gb.s * Math.abs(x - xr) / SV;
     let side = room.cap ?? 2.5, north = Infinity;
     for (const p of room.planes || []) { const v = planeH(p, x, y); if (p.ax === 'y') north = Math.min(north, v); else side = Math.min(side, v); }
     h = Math.min(side, Math.max(north, g));
   }
   const ce = room.cellier;  // angle du cellier (derrière les tasseaux) : sous le pan du pignon avant, dans le plan du grand toit
-  if (ce && x > ce.x0) h = Math.min(h, ce.h + K * (y - ce.y0) / S);
+  if (ce && x > ce.x0) h = Math.min(h, ce.h + K * (y - ce.y0) / SV);
   const sm = room.south;    // côté sud-ouest : le rampant du toit principal remonte vers le palier
-  if (sm && x <= sm.xmax && y > sm.y0) h = Math.max(h, sm.h + sm.k * (y - sm.y0) / S);
+  if (sm && x <= sm.xmax && y > sm.y0) h = Math.max(h, sm.h + sm.k * (y - sm.y0) / SV);
   return Math.min(h, room.cap ?? 2.5);
 }
 // Velux : fenêtre de toit encastrée dans l'épaisseur du rampant (≈ 25 cm), avec ébrasement bas vertical,
 // ébrasement haut horizontal et joues perpendiculaires, comme sur les photos
 function veluxGeom(v){
   const r = ROOM[v.r];
-  const p = r.planes.filter(q => q.ax === 'y').reduce((b, q) => { const val = q.h + (q.k ?? K) * ((v.y - q.at) * q.dir / S); return !b || val < b.val ? { q, val } : b; }, null).q;
-  const k = p.k ?? K, lh = v.l * Math.cos(Math.atan(k)), sc = (v.y - p.at) * p.dir / S, sg0 = sc - lh / 2, sg1 = sc + lh / 2;
+  const p = r.planes.filter(q => q.ax === 'y').reduce((b, q) => { const val = q.h + (q.k ?? K) * ((v.y - q.at) * q.dir / SV); return !b || val < b.val ? { q, val } : b; }, null).q;
+  const k = p.k ?? K, lh = v.l * Math.cos(Math.atan(k)), sc = (v.y - p.at) * p.dir / SV, sg0 = sc - lh / 2, sg1 = sc + lh / 2;
   const dh = 0.25 * Math.sqrt(1 + k * k), hs = s => p.h + k * s, sT = sg1 + dh / k;
-  const yAt = s => p.at + s * S * p.dir;
+  const yAt = s => p.at + s * SV * p.dir;
   return { r, p, k, sg0, sg1, sT, hc0: hs(sg0), hg0: hs(sg0) + dh, hg1: hs(sg1) + dh, yAt, x0: v.x - v.w * S / 2, x1: v.x + v.w * S / 2, yA: yAt(sg0), yB: yAt(sT) };
 }
 const VG = VELUX.map(veluxGeom);
@@ -702,9 +735,9 @@ for (const xx of [914, 1210]) beam(G.ceil, [xx, HIGH + 3.5, 1197], [xx, HIGH + 0
 //    jusqu'à l'angle au-dessus de la console ;
 //  · depuis J, un chevron suit le pan côté fenêtre jusqu'au sommet de la croupe, d'où part le faîtage vers le palier.
 { const R = ROOM.sejour, P = R.planes, gb = R.gable, K0 = p => p.k ?? K;
-  const westH = x => P[0].h + K0(P[0]) * (x - 1180) / S, eastH = x => P[1].h + K0(P[1]) * (1577 - x) / S;
+  const westH = x => P[0].h + K0(P[0]) * (x - 1180) / SV, eastH = x => P[1].h + K0(P[1]) * (1577 - x) / SV;
   const NP = y => planeH(P[2], 0, y), yOf = h => { let a = 557, b = 1127; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (NP(m) < h) a = m; else b = m; } return (a + b) / 2; };
-  const south = (x, y) => R.south.h + R.south.k * (y - R.south.y0) / S;
+  const south = (x, y) => R.south.h + R.south.k * (y - R.south.y0) / SV;
   function crease(xs, sideH, other, yLo, yHi, rising){
     const pts = [];
     for (const x of xs) { const h = sideH(x); let a = yLo, b = yHi;
@@ -716,7 +749,7 @@ for (const xx of [914, 1210]) beam(G.ceil, [xx, HIGH + 3.5, 1197], [xx, HIGH + 0
   const span = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
   const RH = gb.r0, XR = gb.x0, BD = 0.28, BW = 0.24;             // faîtage du pignon, section de la grosse poutre
   const yJ = yOf(RH), yB = P[2].brk[0], hB = NP(yB);             // J : les noues se rejoignent ; cassure du pan côté fenêtre
-  const vx = (h, side) => XR + side * (RH - h) / gb.s * S;       // noue : x où le pignon descend à la hauteur h
+  const vx = (h, side) => XR + side * (RH - h) / gb.s * SV;       // noue : x où le pignon descend à la hauteur h
   const xEave = side => vx(P[2].h, side), xB = side => vx(hB, side);
   window.__charpente = { yJ, yB, hB, xL: xEave(-1), xR: xEave(1) };
   // grosse poutre : du point J (rencontre des noues) à la tête du poteau — pas de poutre entre J et la fenêtre
@@ -1093,10 +1126,14 @@ const DEFAULT_LAYOUT = [
   // Chambre 2 : fenêtre haute au sud du pignon ouest ; lit tête au mur sud (mur photos) ; armoire à côté de la fenêtre ; fauteuil sous le rampant ; bureau-commode côté porte
   P('lit140', 629, 861, Math.PI, { d: 1.9, h: 0.55, c:'#2b2f45', name:'Lit 140 × 190' }), P('armoire', 581, 703, Math.PI / 2, { w: 0.82, d: 0.5, h: 1.78, c:'#c9b08c', name:'Armoire miroir' }),
   P('fauteuil', 640, 655, Math.PI / 3, { w: 0.72, d: 0.72, h: 0.75, c:'#2b2d31', name:'Fauteuil cabriolet' }), P('commode', 744, 715, -Math.PI / 2, { w: 1.3, d: 0.5, h: 0.8, c:'#cdb79a', name:'Bureau / commode' }),
-  // Chambre 3 : lit blanc le long du mur bas sud, tête à l'ouest ; porte-fenêtre au nord du pignon ; portant et étagère près de la porte
-  P('lit140', 517, 1361, Math.PI / 2, { h: 0.55, c:'#eef0f2', name:'Lit 140 × 190 (blanc)' }), P('tableBasse', 470, 1195, 0, { w: 0.45, d: 0.35, h: 0.65, c:'#222428', name:"Table d'appoint" }),
-  P('armoire', 560, 1130, 0, { w: 1.4, d: 0.45, h: 1.7, c:'#3b3f45', name:'Portant à vêtements' }),
-  P('biblio', 685, 1250, -Math.PI / 2, { w: 0.9, d: 0.4, h: 1.8, c:'#d8c3a0', name:'Étagère penderie' }), P('commode', 682, 1325, -Math.PI / 2, { w: 0.8, d: 0.45, h: 0.8, c:'#f4f4f2', name:'Tiroirs blancs' }),
+  // Chambre 3 : porte-fenêtre au nord du pignon
+  // (projet) tête de lit contre le mur de la salle d'eau, seul mur pleine hauteur assez long ; lit poussé dans l'angle côté porte,
+  // tout entier au-dessus de 1,80 m ; chevet côté pente ; bureau contre la façade juste après la fenêtre ; portant dans la niche
+  P('lit140', 624, 1260, -Math.PI / 2, { h: 1.05, c:'#eef0f2', name:'Lit 140 × 190 + tête de lit' }),
+  P('commode', 679, 1345, -Math.PI / 2, { w: 0.6, d: 0.4, h: 0.55, c:'#f4f4f2', name:'Chevet' }),
+  P('bureau', 472, 1236, Math.PI / 2, { w: 1.4, d: 0.6, h: 0.75, c:'#e9e4da', name:'Bureau 140 × 60' }),
+  P('ecranPC', 454, 1236, Math.PI / 2), P('chaiseBureau', 512, 1236, -Math.PI / 2),
+  P('armoire', 499, 1072, 0, { w: 1.3, d: 0.45, h: 1.7, c:'#3b3f45', name:'Portant à vêtements' }),
   // Dressing : étagères et tiroirs (la penderie existante reste sous la mezzanine)
   P('biblio', 650, 962, 0, { w: 1.3, d: 0.4, h: 1.9, c:'#d8c3a0', name:'Étagères dressing' }), P('commode', 712, 1010, -Math.PI / 2, { w: 0.8, d: 0.45, h: 0.9, c:'#f4f4f2', name:'Tiroirs dressing' }),
   P('armoire', 576, 1020, Math.PI / 2, { w: 2.0, d: 0.5, name:'Penderie' }),
@@ -1121,7 +1158,7 @@ const DEFAULT_LAYOUT = [
   P('commode', 1447, 1180, -Math.PI / 2, { w: 0.78, d: 0.4, h: 0.72, c:'#cfd2d5', name:'Petit meuble gris' }),
   P('fauteuil', 1392, 1232, -Math.PI / 2 - 0.4, { name:'Fauteuil jaune' })
 ];
-const STORE_KEY = 'duplex-bergeronnette-amenagement-v33';
+const STORE_KEY = 'duplex-bergeronnette-amenagement-v34';
 let layout = [], uid = 1;
 function levelAt(x, z){ const px = x * S + OX, py = z * S + OY; const r = ROOMS.find(r => inPoly(r.poly, px, py)); return r ? r.lvl : 0; }
 function normalize(it){
@@ -1331,7 +1368,7 @@ for (const [t, c] of Object.entries(CAT)) {
   // croupe côté prairie (pan triangulaire au-dessus de la grande fenêtre), plus basse que le faîtage principal ; la
   // chambre 3 forme une petite aile plus basse qui avance côté parking, avec son propre pignon.
   // Chaque toit : hauteur h(x, y), emprise « core » (murs) et « ext » (débords ≈ 50 cm). La toiture = l'enveloppe.
-  const SEJ = ROOM.sejour, KR = K / S;
+  const SEJ = ROOM.sejour, KR = K / SV;
   const ROOFS = [
     { id:'main', h: (x, y) => Math.min(1.33 + KR * (y - 600), 2.44 + KR * (1485 - y)),
       core: [[562,600],[989,600],[989,545],[1180,545],[1180,600],[1577,600],[1577,1142],[1462,1142],[1462,1485],[870,1485],[870,1430],[700,1430],[700,1420],[553,1420],[553,945],[562,945]],
@@ -1346,7 +1383,7 @@ for (const [t, c] of Object.entries(CAT)) {
     // perpendiculaire à la façade, plus bas que le grand pignon qui reste en retrait ; bardage bois dans le triangle
     // côté prairie, son pan descend plus bas et couvre l'angle du cellier (presque au niveau du plancher de la loggia)
     // (son pan côté prairie est exactement dans le plan du grand toit : aucun ressaut entre les deux)
-    { id:'loggia', h: (x, y) => Math.min(1.33 + KR * (y - 600), 5.08 - 0.92 / S * (y - 942)), core: [[1577,557],[1755,557],[1755,1150],[1577,1150]],
+    { id:'loggia', h: (x, y) => Math.min(1.33 + KR * (y - 600), 5.08 - 0.92 / SV * (y - 942)), core: [[1577,557],[1755,557],[1755,1150],[1577,1150]],
       ext: [[1577,521],[1791,521],[1791,1186],[1577,1186]] },
   ];
   const envAt = (x, y, key) => { let h = null; for (const r of ROOFS) if (inPoly(r[key], x, y)) { const v = r.h(x, y); if (h === null || v > h) h = v; } return h; };
@@ -1902,7 +1939,7 @@ thumbs($('ext-photos'), PH.ext || []);
 // Sélection
 let selected = null;
 function select(id, fly){
-  selected = id;
+  selected = id; p2Hi(id);
   floorMeshes.forEach(m => { m.material.emissive.set(m.userData.room === id ? hiColor : 0x000000); m.material.emissiveIntensity = 0.28; });
   Object.entries(LABELS).forEach(([k, el]) => el.classList.toggle('hi', k === id));
   document.querySelectorAll('.room').forEach(el => el.setAttribute('aria-selected', String(el.dataset.id === id)));
@@ -1950,6 +1987,7 @@ const VIEWS = {
 };
 $('room-pick').addEventListener('change', e => { const id = e.target.value; if (id) select(id, true); });
 for (const id in VIEWS) $(id).addEventListener('click', () => {
+  closePlan();
   if (walk.on) exitWalk();
   document.querySelectorAll('.views button:not(.mode)').forEach(b => b.setAttribute('aria-pressed', String(b.id === id)));
   VIEWS[id]();
@@ -2222,6 +2260,231 @@ function setMode(m){
   else selectItem(null);
 }
 $('m-furn').onclick = () => { if (walk.on) exitWalk(); setMode(mode === 'furnish' ? 'orbit' : 'furnish'); };
+
+// Plan 2D : le duplex à plat, au propre (murs, ouvertures, zones sous 1,80 m, équipements et mobilier tirés de la maquette)
+const P2 = { on:false, vb:null, full:null, drag:null, sel:null };
+const P2_WALL = '#2b2f35', P2_TINT = { low:'#eef2f7', high:'#fbf4e6' };
+// sens d'ouverture des portes, relevé sur le plan : [paumelle côté a ou b, côté où s'ouvre le battant]
+const P2_SWING = { 'x765:884':['b',-1], 'y880:775':['a',-1], 'y815:1000':['a',-1], 'y950:1060':['b',-1], 'y1100:658':['a',-1],
+  'x655:1140':['a',-1], 'y1200:735':['b',1], 'x905:1144':['a',1] };
+const P2_LAB = { ch3:[535,1142], ch2:[663,760], ch1:[860,760], sejour:[1420,700], bureau:[1250,1230], sdb2:[805,1338], rgt:[620,1072], hall:[1080,850], sdb1:[1080,720] };
+const p2n = v => Math.round(v * 10) / 10;
+const p2fmt = v => v.toFixed(2).replace('.', ',');
+const p2esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+function p2hull(pts){
+  pts = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  if (pts.length < 3) return pts;
+  const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [], up = [];
+  for (const p of pts) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+  for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+  return lo.slice(0, -1).concat(up.slice(0, -1));
+}
+const _p2v = new THREE.Vector3();
+function p2visible(o, root){ for (let p = o; p && p !== root; p = p.parent) if (!p.visible) return false; return true; }
+// empreinte au sol de chaque objet 3D : enveloppe convexe de ses sommets projetés
+function p2shapes(root, kind){
+  const out = [];
+  root.updateWorldMatrix(true, true);
+  root.traverse(m => {
+    if (!m.isMesh || !p2visible(m, root)) return;
+    const pos = m.geometry && m.geometry.attributes.position; if (!pos) return;
+    const pts = []; let y0 = Infinity, y1 = -Infinity;
+    for (let i = 0; i < pos.count; i++) {
+      _p2v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
+      pts.push([_p2v.x * S + OX, _p2v.z * S + OY]); y0 = Math.min(y0, _p2v.y); y1 = Math.max(y1, _p2v.y);
+    }
+    const h = p2hull(pts); if (h.length < 3) return;
+    // petits volumes (caissons, prismes) : on garde leur vraie forme, même non convexe (plan de travail en L…)
+    let tri = null;
+    if (pos.count <= 96) {
+      const idx = m.geometry.index, n = idx ? idx.count : pos.count, at = i => pts[idx ? idx.getX(i) : i];
+      tri = '';
+      for (let i = 0; i + 2 < n; i += 3) {
+        const p = at(i); let q = at(i + 1), r = at(i + 2);
+        const cr = (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+        if (Math.abs(cr) < 0.05) continue;
+        if (cr < 0) [q, r] = [r, q];                    // même sens pour toutes les faces : le remplissage couvre l'union
+        tri += `M${p2n(p[0])} ${p2n(p[1])}L${p2n(q[0])} ${p2n(q[1])}L${p2n(r[0])} ${p2n(r[1])}Z`;
+      }
+      if (!tri) tri = null;
+    }
+    let a = 0, cx = 0, cy = 0;
+    for (let i = 0; i < h.length; i++) { const p = h[i], q = h[(i + 1) % h.length]; a += p[0] * q[1] - q[0] * p[1]; cx += p[0]; cy += p[1]; }
+    a = Math.abs(a) / 2 / (S * S); cx /= h.length; cy /= h.length;
+    const lvl = levelAt((cx - OX) / S, (cy - OY) / S);
+    const mat = Array.isArray(m.material) ? m.material[0] : m.material;
+    if (!kind && a > 1 && (y1 - y0 < 0.06 || y1 - lvl < 0.06)) return;      // dalles et planchers : pas des équipements
+    out.push({ h, tri, y0, y1, a, lvl, glass: !!(mat && mat.transparent && mat.opacity < 0.6), up: y0 - lvl > 1.4 });
+  });
+  return out;
+}
+const p2pts = h => h.map(p => `${p2n(p[0])},${p2n(p[1])}`).join(' ');
+function p2lowPath(r){
+  const st = 3, xs = r.poly.map(p => p[0]), ys = r.poly.map(p => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  let d = '';
+  for (let y = y0; y < y1; y += st) {
+    let run = null; const sh = Math.min(st, y1 - y);
+    for (let x = x0; x < x1; x += st) {
+      const cx = x + st / 2, cy = y + st / 2;
+      const low = inPoly(r.poly, cx, cy) && ceilAt(r, cx, cy) < 1.8;
+      if (low && run === null) run = x;
+      else if (!low && run !== null) { const xe = Math.min(x, x1); d += `M${run} ${y}h${xe - run}v${sh}h${run - xe}z`; run = null; }
+    }
+    if (run !== null) d += `M${run} ${y}h${x1 - run}v${sh}h${run - x1}z`;
+  }
+  return d;
+}
+const p2lighten = (c, k) => { const col = new THREE.Color(c); return '#' + col.lerp(new THREE.Color('#ffffff'), k).getHexString(); };
+function buildPlan2D(){
+  const showFurn = $('p2-furn').checked, showLow = $('p2-low').checked;
+  const walled = ROOMS.filter(r => r.walls !== false), open = ROOMS.filter(r => r.id === 'palier' || r.id === 'balcon');
+  const all = ROOMS.flatMap(r => r.poly), bx0 = Math.min(...all.map(p => p[0])) - 50, by0 = Math.min(...all.map(p => p[1])) - 50;
+  const bx1 = Math.max(...all.map(p => p[0])) + 50, by1 = Math.max(...all.map(p => p[1])) + 110;
+  P2.full = { x: bx0, y: by0, w: bx1 - bx0, h: by1 - by0 };
+  const o = [];
+  o.push(`<defs><pattern id="p2h" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="#9aa3ad" stroke-width="1.1"/></pattern>
+    <pattern id="p2deck" width="14" height="14" patternUnits="userSpaceOnUse"><line x1="0" y1="0" x2="14" y2="0" stroke="#c9ced3" stroke-width="1"/></pattern></defs>`);
+  o.push(`<rect x="${bx0}" y="${by0}" width="${bx1 - bx0}" height="${by1 - by0}" fill="#fff"/>`);
+  // espaces hors appartement (palier commun) et loggia
+  for (const r of open) o.push(`<polygon class="p2-room" data-id="${r.id}" points="${p2pts(r.poly)}" fill="${r.id === 'balcon' ? 'url(#p2deck)' : '#efefed'}"/>`);
+  // murs : bande épaisse partout, recouverte par les sols ; il reste la face extérieure épaisse, puis les cloisons fines
+  for (const r of walled) o.push(`<polygon points="${p2pts(r.poly)}" fill="none" stroke="${P2_WALL}" stroke-width="${p2n(2 * WALL_EXT)}" stroke-linejoin="miter"/>`);
+  for (const r of walled) o.push(`<polygon class="p2-room" data-id="${r.id}" points="${p2pts(r.poly)}" fill="${r.lvl > 0.5 ? P2_TINT.high : P2_TINT.low}"/>`);
+  if (showLow) for (const r of walled) { const d = p2lowPath(r); if (d) o.push(`<path d="${d}" fill="#e2e6ea" pointer-events="none"/><path d="${d}" fill="url(#p2h)" pointer-events="none"/>`); }
+  for (const r of walled) o.push(`<polygon points="${p2pts(r.poly)}" fill="none" stroke="${P2_WALL}" stroke-width="${p2n(2 * WALL_IN)}" stroke-linejoin="miter" pointer-events="none"/>`);
+  o.push(`<circle cx="1377" cy="937" r="13" fill="${P2_WALL}"/>`);
+  // ouvertures : portes (battant et débattement), fenêtres, passages
+  const inW = (x, y) => walled.some(r => inPoly(r.poly, x, y));
+  const sym = [];
+  for (const op of OPENINGS) {
+    const vx = op.ax === 'x', at = op.at, a = op.a, b = op.b;
+    const pa = vx ? inW(at - 8, (a + b) / 2) : inW((a + b) / 2, at - 8), pb = vx ? inW(at + 8, (a + b) / 2) : inW((a + b) / 2, at + 8);
+    const t0 = at - (pa ? WALL_IN : WALL_EXT) - 0.6, t1 = at + (pb ? WALL_IN : WALL_EXT) + 0.6;
+    const rect = (fill, extra = '') => vx ? `<rect x="${p2n(t0)}" y="${a}" width="${p2n(t1 - t0)}" height="${b - a}" fill="${fill}" ${extra}/>`
+      : `<rect x="${a}" y="${p2n(t0)}" width="${b - a}" height="${p2n(t1 - t0)}" fill="${fill}" ${extra}/>`;
+    o.push(rect('#fff'));
+    const isWin = op.t === 'win' || (op.t === 'custom' && op.glass);
+    if (isWin) {
+      sym.push(rect('#fff', `stroke="${P2_WALL}" stroke-width="1"`));
+      const m = (t0 + t1) / 2;
+      sym.push(vx ? `<line x1="${p2n(m)}" y1="${a}" x2="${p2n(m)}" y2="${b}" stroke="#4f8fc0" stroke-width="2"/>` : `<line x1="${a}" y1="${p2n(m)}" x2="${b}" y2="${p2n(m)}" stroke="#4f8fc0" stroke-width="2"/>`);
+    } else if (op.t === 'door') {
+      const sw = P2_SWING[(vx ? 'x' : 'y') + at + ':' + a] || ['a', pb ? 1 : -1], L = b - a, hv = sw[0] === 'a' ? a : b, ov = sw[0] === 'a' ? b : a, sd = sw[1];
+      const H = vx ? [at, hv] : [hv, at], E = vx ? [at + sd * L, hv] : [hv, at + sd * L], J = vx ? [at, ov] : [ov, at];
+      const cross = (E[0] - H[0]) * (J[1] - H[1]) - (E[1] - H[1]) * (J[0] - H[0]);
+      sym.push(`<line x1="${H[0]}" y1="${H[1]}" x2="${E[0]}" y2="${E[1]}" stroke="${P2_WALL}" stroke-width="2.2"/>`);
+      sym.push(`<path d="M${E[0]} ${E[1]} A${L} ${L} 0 0 ${cross > 0 ? 1 : 0} ${J[0]} ${J[1]}" fill="none" stroke="#7b838c" stroke-width="1" stroke-dasharray="4 3"/>`);
+    }
+  }
+  // équipements fixes (cuisine, salles d'eau, placards, escalier, radiateurs…) puis mobilier
+  const fixed = [...p2shapes(G.equip), ...p2shapes(G.fixed)].filter(s => s.a > 0.004);
+  const draw = (s, fill, stroke) => s.glass ? `<polygon points="${p2pts(s.h)}" fill="none" stroke="#6fa3c8" stroke-width="1.2"/>`
+    : s.tri ? `<path d="${s.tri}" fill="${fill}" stroke="${stroke}" stroke-width="1.8" stroke-linejoin="round"/><path d="${s.tri}" fill="${fill}"/>`
+    : `<polygon points="${p2pts(s.h)}" fill="${fill}" stroke="${stroke}" stroke-width="0.9" stroke-linejoin="round"/>`;
+  const overhead = [];
+  o.push('<g pointer-events="none">');
+  for (const s of fixed.filter(s => !s.up).sort((p, q) => p.y1 - q.y1)) o.push(draw(s, '#fbfbfa', '#6b737c'));
+  overhead.push(...fixed.filter(s => s.up));
+  for (const v of VELUX) { const w = v.w * S, l = v.l * S * 0.8; overhead.push({ rect: `<rect x="${p2n(v.x - w / 2)}" y="${p2n(v.y - l / 2)}" width="${p2n(w)}" height="${p2n(l)}" fill="none" stroke="#4f8fc0" stroke-width="1.2" stroke-dasharray="5 3"/>` }); }
+  o.push('</g>');
+  if (showFurn) {
+    const items = layout.slice().sort((p, q) => (CAT[p.t].kind === 'rug' ? -1 : 0) - (CAT[q.t].kind === 'rug' ? -1 : 0));
+    for (const it of items) {
+      const g = itemObj.get(it.id); if (!g) continue;
+      const sh = p2shapes(g, G.furn).filter(s => s.a > 0.003), rug = CAT[it.t].kind === 'rug';
+      const low = sh.filter(s => !s.up).sort((p, q) => p.y1 - q.y1);
+      overhead.push(...sh.filter(s => s.up));
+      if (!low.length) continue;
+      const fill = p2lighten(it.c, rug ? 0.75 : 0.55), stroke = rug ? '#a3aab2' : '#3e4652';
+      o.push(`<g class="p2-item"><title>${p2esc(it.name)} · ${cm(it.w)} × ${cm(it.d)} cm</title>${low.map(s => rug
+        ? `<polygon points="${p2pts(s.h)}" fill="${fill}" stroke="${stroke}" stroke-width="0.9" stroke-dasharray="4 3"/>` : draw(s, fill, stroke)).join('')}</g>`);
+    }
+  }
+  o.push('<g pointer-events="none">', ...sym, '</g>');
+  o.push('<g pointer-events="none">');
+  for (const s of overhead) o.push(s.rect || `<polygon points="${p2pts(s.h)}" fill="none" stroke="#7b838c" stroke-width="0.9" stroke-dasharray="5 3"/>`);
+  const mz = ROOM.mezz; o.push(`<polygon points="${p2pts(mz.poly)}" fill="none" stroke="${P2_WALL}" stroke-width="1.2" stroke-dasharray="8 4"/>`);
+  o.push('</g>');
+  // noms et surfaces des pièces
+  const lab = (x, y, lines) => `<text x="${x}" y="${y}" text-anchor="middle" class="p2-lab">${lines.map((l, i) => `<tspan x="${x}" dy="${i ? (l.k === 'n' ? 18 : 15) : 0}" class="${l.k}">${p2esc(l.t)}</tspan>`).join('')}</text>`;
+  o.push('<g pointer-events="none">');
+  for (const r of ROOMS) {
+    if (r.id === 'mezz') { o.push(lab(641, 1000, [{ k:'s', t:'Mezzanine (au-dessus)' }])); continue; }
+    const [x, y] = P2_LAB[r.id] || r.lab;
+    if (r.id === 'palier') { o.push(lab(x, y, [{ k:'s', t:'Palier commun' }])); continue; }
+    const L = [{ k: r.small ? 'ns' : 'n', t: r.name }];
+    if (r.id === 'balcon') L.push({ k:'a', t:'13,15 m²' });
+    else {
+      L.push({ k:'a', t: p2fmt(areaNum(r.base)) + ' m²' });
+      if (r.low !== '—' && !r.small) L.push({ k:'s', t:'+ ' + p2fmt(areaNum(r.low)) + ' m² sous 1,80' });
+    }
+    o.push(lab(x, y - (L.length - 1) * 8, L));
+  }
+  o.push('</g>');
+  o.push(`<polygon id="p2-sel" points="" fill="none" stroke="var(--accent)" stroke-width="5" pointer-events="none"/>`);
+  // échelle et nord
+  const sx = bx0 + 60, sy = by1 - 52;
+  for (let i = 0; i < 4; i++) o.push(`<rect x="${sx + i * S}" y="${sy}" width="${S}" height="8" fill="${i % 2 ? '#fff' : P2_WALL}" stroke="${P2_WALL}" stroke-width="1"/>`);
+  for (let i = 0; i <= 4; i++) o.push(`<text x="${sx + i * S}" y="${sy + 26}" text-anchor="middle" class="p2-sc">${i}${i === 4 ? ' m' : ''}</text>`);
+  const nx = sx + 4 * S + 90, ny = sy + 2, dx = -Math.SQRT1_2, dy = Math.SQRT1_2;
+  o.push(`<circle cx="${nx}" cy="${ny}" r="24" fill="#fff" stroke="${P2_WALL}" stroke-width="1"/>
+    <path d="M${p2n(nx + dx * 20)} ${p2n(ny + dy * 20)} L${p2n(nx - dy * 7)} ${p2n(ny + dx * 7)} L${p2n(nx + dy * 7)} ${p2n(ny - dx * 7)} Z" fill="${P2_WALL}"/>
+    <text x="${p2n(nx + dx * 38)}" y="${p2n(ny + dy * 38 + 5)}" text-anchor="middle" class="p2-sc"><tspan font-weight="600">N</tspan></text>`);
+  const svg = $('p2-svg');
+  svg.innerHTML = o.join('');
+  if (!P2.vb) p2fit(); else p2apply();
+  p2Hi(selected);
+}
+function p2apply(){ const v = P2.vb; $('p2-svg').setAttribute('viewBox', `${v.x} ${v.y} ${v.w} ${v.h}`); }
+function p2fit(){ P2.vb = { ...P2.full }; p2apply(); }
+function p2zoom(k, cx, cy){
+  const v = P2.vb; if (cx === undefined) { cx = v.x + v.w / 2; cy = v.y + v.h / 2; }
+  const nw = Math.min(P2.full.w * 1.5, Math.max(150, v.w * k)), f = nw / v.w;
+  P2.vb = { x: cx - (cx - v.x) * f, y: cy - (cy - v.y) * f, w: nw, h: v.h * f }; p2apply();
+}
+function p2pt(e){ const svg = $('p2-svg'), p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); }
+function p2Hi(id){
+  const el = document.getElementById('p2-sel'); if (!el) return;
+  const r = id && ROOM[id]; el.setAttribute('points', r && !r.nolabelinfo ? p2pts(r.poly) : '');
+}
+function openPlan(){
+  if (walk.on) exitWalk();
+  if (mode === 'furnish') setMode('orbit');
+  P2.on = true; $('plan2d').hidden = false; stage.classList.add('p2on');
+  document.querySelectorAll('.views button:not(.mode)').forEach(b => b.setAttribute('aria-pressed', String(b.id === 'v-plan')));
+  buildPlan2D();
+}
+function closePlan(){
+  if (!P2.on) return; P2.on = false; $('plan2d').hidden = true; stage.classList.remove('p2on');
+  $('v-plan').setAttribute('aria-pressed', 'false');
+}
+$('v-plan').addEventListener('click', () => {
+  if (P2.on) { closePlan(); $('v-all').setAttribute('aria-pressed', 'true'); return; }
+  openPlan();
+});
+document.querySelectorAll('.views button.mode').forEach(b => b.addEventListener('click', closePlan, true));
+$('room-pick').addEventListener('change', closePlan, true);
+$('p2-furn').addEventListener('change', buildPlan2D); $('p2-low').addEventListener('change', buildPlan2D);
+$('p2-in').onclick = () => p2zoom(0.8); $('p2-out').onclick = () => p2zoom(1.25); $('p2-fit').onclick = p2fit;
+{
+  const svg = $('p2-svg');
+  svg.addEventListener('wheel', e => { e.preventDefault(); const p = p2pt(e); p2zoom(Math.exp(e.deltaY * 0.0015), p.x, p.y); }, { passive: false });
+  svg.addEventListener('pointerdown', e => { P2.drag = { x: e.clientX, y: e.clientY, vb: { ...P2.vb }, moved: false }; svg.setPointerCapture(e.pointerId); });
+  svg.addEventListener('pointermove', e => {
+    const d = P2.drag; if (!d) return;
+    const k = d.vb.w / svg.getBoundingClientRect().width, mx = e.clientX - d.x, my = e.clientY - d.y;
+    if (Math.abs(mx) + Math.abs(my) > 3) d.moved = true;
+    P2.vb = { ...d.vb, x: d.vb.x - mx * k, y: d.vb.y - my * k }; p2apply();
+  });
+  svg.addEventListener('pointerup', e => {
+    const d = P2.drag; P2.drag = null; if (!d || d.moved) return;
+    const room = document.elementsFromPoint(e.clientX, e.clientY).find(el => el.classList && el.classList.contains('p2-room'));
+    if (room) select(room.dataset.id, false);
+  });
+  svg.addEventListener('dblclick', p2fit);
+}
 
 // Thème
 function readTheme(){
