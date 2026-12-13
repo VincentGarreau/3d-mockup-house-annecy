@@ -176,7 +176,7 @@ aside h2{margin:0 0 8px;font-size:11px;font-weight:600;letter-spacing:.08em;text
 <div class="app">
   <header>
     <h1>Duplex 2 allée de la Bergeronnette</h1>
-    <div class="meta">Lot 306 · appartement T5D‑C06 · bâtiment C « Charme », 2<sup>e</sup> étage sous combles · <b>125,63 m²</b> habitables + <b>37,49 m²</b> sous 1,80 m · balcon <b>13,15 m²</b></div>
+    <div class="meta">Lot 306 · appartement T5D‑C06 · bâtiment C « Charme », 2<sup>e</sup> étage sous combles · <b>163,12 m²</b> au sol, dont <b>125,63 m²</b> loi Carrez et <b>37,49 m²</b> sous 1,80 m · balcon <b>13,15 m²</b></div>
   </header>
   <div class="stage" id="stage">
     <canvas id="view" aria-label="Maquette 3D de l'appartement"></canvas>
@@ -310,9 +310,9 @@ aside h2{margin:0 0 8px;font-size:11px;font-weight:600;letter-spacing:.08em;text
     </section>
     <section>
       <h2>Pièces (plan promoteur)</h2>
-      <div class="thead"><span>Pièce</span><span>≥ 1,80</span><span>&lt; 1,80</span><span>Total</span></div>
+      <div class="thead"><span>Pièce</span><span>Au sol</span><span>≥ 1,80</span><span>&lt; 1,80</span></div>
       <div id="rooms"></div>
-      <div class="tot"><span>Total</span><span>125,63</span><span>37,49</span><span>163,12</span></div>
+      <div class="tot"><span>Total</span><span>163,12</span><span>125,63</span><span>37,49</span></div>
     </section>
     <section>
       <h2>Extérieur et annexes</h2>
@@ -362,7 +362,7 @@ const ROOMS = [
   { id:'sdb1', name:'Salle de bains', lvl:0, floor:'teak', base:'5,05', low:'5,03', poly:[[990,545],[1180,545],[1180,815],[990,815]], cap:2.5,
     planes:[{ax:'y',at:545,dir:1,h:0.60,k:0.62}], lab:[1085,700],
     text:"Baignoire d'angle balnéo sous le Velux, meuble vasque anthracite avec miroir rond sur le mur de refend, WC suspendu dans l'angle à côté, sèche‑serviettes près de la porte, sol bois type teck. Près de la moitié de la pièce est sous 1,80 m." },
-  { id:'ch1', name:'Chambre 1', lvl:0, floor:'oak', base:'8,50', low:'2,92', poly:[[767,600],[983,600],[983,833],[855,833],[855,880],[767,880]], cap:3.3,
+  { id:'ch1', name:'Chambre 1', lvl:0, floor:'oak', base:'8,50', low:'2,92', poly:[[767,600],[983,600],[983,833],[846,833],[846,880],[767,880]], cap:3.3,
     planes:[{ax:'y',at:600,dir:1,h:1.03},{ax:'y',at:880,dir:-1,h:2.5}], lab:[875,760],
     text:"Éclairée par un Velux dans le rampant sud‑est, lit le long du mur bas, tête au mur du fond, radiateur sur le mur bas juste derrière, étagère basse à côté, chevron en bois apparent. Placard incrusté toute hauteur à deux portes coulissantes à droite en entrant, jusqu'à l'angle." },
   { id:'ch2', name:'Chambre 2', lvl:0, floor:'oak', base:'10,81', low:'2,97', poly:[[562,600],[765,600],[765,935],[562,935]], cap:3.5,
@@ -392,18 +392,18 @@ const ROOMS = [
 const ROOM = Object.fromEntries(ROOMS.map(r => [r.id, r]));
 
 const OPENINGS = [
-  {ax:'x',at:765,a:884,b:933,t:'door'}, {ax:'y',at:880,a:775,b:835,t:'door'}, {ax:'x',at:985,a:880,b:935,t:'open'},
+  {ax:'x',at:765,a:869,b:933,t:'door'}, {ax:'y',at:880,a:775,b:835,t:'door'}, {ax:'x',at:985,a:880,b:935,t:'open'},
   {ax:'y',at:815,a:1000,b:1055,t:'door'}, {ax:'y',at:950,a:1060,b:1125,t:'door'}, {ax:'x',at:1180,a:860,b:945,t:'open'},
   {ax:'x',at:1577,a:815,b:955,t:'win',sill:0,head:2.2}, {ax:'x',at:1577,a:1020,b:1083,t:'win',sill:0,head:2.2}, {ax:'y',at:557,a:1322,b:1443,t:'win',sill:0.04,head:2.28},
   {ax:'y',at:1127,a:1235,b:1294,t:'custom',bot:HIGH,top:HIGH+2.05},
   {ax:'y',at:1127,a:1320,b:1413,t:'custom',bot:HIGH,top:HIGH+2.05,glass:[HIGH,HIGH+1.0]},
   {ax:'y',at:1142,a:1235,b:1294,t:'custom',bot:0,top:2.05}, {ax:'y',at:1142,a:1320,b:1413,t:'custom',bot:0,top:2.05,glass:[0,1.0]},
-  {ax:'y',at:1100,a:658,b:722,t:'door'}, {ax:'x',at:655,a:1140,b:1195,t:'door'}, {ax:'y',at:1200,a:735,b:800,t:'door'},
+  {ax:'y',at:1100,a:658,b:722,t:'door'}, {ax:'x',at:655,a:1140,b:1195,t:'door'}, {ax:'y',at:1200,a:761,b:826,t:'door'},
   {ax:'x',at:905,a:1144,b:1199,t:'door'}, {ax:'x',at:445,a:1112,b:1178,t:'win',sill:0.04,head:2.18,tr:0.92},
   {ax:'x',at:562,a:773,b:829,t:'win',sill:0.62,head:2.1,shut:'a'}, {ax:'x',at:553,a:975,b:1015,t:'win',sill:2.7,head:3.3}, {ax:'x',at:1462,a:1220,b:1283,t:'win',sill:0.98,head:2.07}
 ];
-const VELUX = [ {r:'ch1',x:840,y:625,w:.78,l:.98}, {r:'sdb1',x:1030,y:600,w:.55,l:.98}, {r:'sdb2',x:790,y:1400,w:.55,l:.98},
-  {r:'bureau',x:1110,y:1402,w:.78,l:1.18}, {r:'bureau',x:1300,y:1402,w:.78,l:1.18} ];
+const VELUX = [ {r:'ch1',x:849,y:636,w:.78,l:.98}, {r:'sdb1',x:1037,y:648,w:.55,l:.98}, {r:'sdb2',x:797,y:1386,w:.55,l:.98},
+  {r:'bureau',x:1120,y:1396,w:.78,l:1.18}, {r:'bureau',x:1300,y:1396,w:.78,l:1.18} ];
 
 // pente d'un pan, éventuellement variable selon x (pan côté fenêtre qui s'adoucit vers le cellier)
 // hauteur d'un pan à une position ; « brk » : le pan côté fenêtre est doux jusqu'à y = brk[0], puis se redresse
@@ -885,7 +885,7 @@ box(EQ, 906, 1141, 909, 1202, HIGH + 2.04, HIGH + 2.1, MAT.white);
 }
 // Chambre 1 : placard intégré dans la cloison montée jusqu'au rampant (hachuré « PL » au plan, avec la gaine « EDF »).
 // La cloison est le mur de la pièce ; les deux portes coulissantes blanches affleurent sa face, profils fins, rail haut.
-{ const X0 = 856, X1 = 981, F = 833 - 0.065 * S, H = 2.42, prof = M(0xb9bcbf), panel = M(0xf6f6f4);
+{ const X0 = 847, X1 = 981, F = 833 - 0.065 * S, H = 2.42, prof = M(0xb9bcbf), panel = M(0xf6f6f4);
   box(EQ, X0, F - 0.9, X1, F - 0.1, H - 0.04, H, prof, false);                                    // rail haut
   const mid = (X0 + X1) / 2;
   for (const [a, b, d] of [[X0, mid + 1.5, 0.7], [mid - 1.5, X1, 0.2]]) {                           // deux vantaux légèrement décalés
@@ -1859,11 +1859,17 @@ const skyCol = new THREE.Color(0xbcd3ea), envFog = new THREE.Fog(0xc9d8e6, 250, 
   E.visible = false;
 }
 /* Étiquettes */
+// surface affichée par défaut : au sol, partie sous 1,80 m comprise (hors loi Carrez)
+function surfSol(r){
+  if (/≈/.test(r.base + r.low)) return r.base;
+  const n = s => String(s).split('+').reduce((a, v) => a + (parseFloat(v.replace(/[^\d,]/g, '').replace(',', '.')) || 0), 0);
+  return (n(r.base) + n(r.low)).toFixed(2).replace('.', ',');
+}
 const LABELS = {};
 for (const r of ROOMS) {
   const el = document.createElement('div');
   el.className = 'lab ' + (r.lvl > 0.5 ? 'up' : 'dn');
-  el.innerHTML = r.nolabelinfo ? `${r.name}<small>hors lot</small>` : `${r.name}<small>${r.base} m²</small>`;
+  el.innerHTML = r.nolabelinfo ? `${r.name}<small>hors lot</small>` : `${r.name}<small>${surfSol(r)} m²</small>`;
   const o = new CSS2DObject(el); o.position.set(X(r.lab[0]), r.lvl + 0.6, Z(r.lab[1])); G.labels.add(o); LABELS[r.id] = el;
   if (r.small) el.style.fontSize = '10.5px';
 }
@@ -1921,7 +1927,7 @@ for (const [label, alt, up, c] of groups) {
   const wrap = document.createElement('div'); wrap.className = 'rooms'; wrap.setAttribute('role', 'listbox'); listEl.append(wrap);
   for (const r of ROOMS.filter(r => r.list !== false && (r.lvl > 0.5) === !!up)) {
     const row = document.createElement('div'); row.className = 'room'; row.tabIndex = 0; row.setAttribute('role', 'option'); row.dataset.id = r.id; row.setAttribute('aria-selected', 'false');
-    row.innerHTML = `<span class="n">${r.name}</span><span class="a">${r.base}</span><span class="l">${r.low}</span><span class="t">${areaTotal(r)}</span>`;
+    row.innerHTML = `<span class="n">${r.name}</span><span class="t">${areaTotal(r)}</span><span class="a">${r.base}</span><span class="l">${r.low}</span>`;
     row.addEventListener('click', () => select(r.id, true));
     row.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(r.id, true); } });
     wrap.append(row);
@@ -1929,7 +1935,7 @@ for (const [label, alt, up, c] of groups) {
 }
 listEl.insertAdjacentHTML('beforeend', `<div class="lvl"><i style="background:var(--muted)"></i>Extérieur <span>+6,69</span></div>`);
 { const r = ROOM.balcon, row = document.createElement('div'); row.className = 'room'; row.tabIndex = 0; row.dataset.id = 'balcon'; row.setAttribute('aria-selected', 'false');
-  row.innerHTML = `<span class="n">Loggia (balcon)</span><span class="a">13,15</span><span class="l">—</span><span class="t">13,15</span>`; row.addEventListener('click', () => select('balcon', true)); listEl.append(row); }
+  row.innerHTML = `<span class="n">Loggia (balcon)</span><span class="t">13,15</span><span class="a">13,15</span><span class="l">—</span>`; row.addEventListener('click', () => select('balcon', true)); listEl.append(row); }
 
 // Photos
 const PH = window.PHOTOS || {};
@@ -1961,7 +1967,7 @@ function select(id, fly){
   if (!r || r.nolabelinfo) { wrap.hidden = true; return; }
   wrap.hidden = false;
   const lvl = r.id === 'balcon' ? '+6,69 (loggia)' : r.lvl > 0.5 ? 'haut, ≈ +8,16' : 'séjour, +6,46';
-  $('detail').innerHTML = `<h3>${r.name}</h3><div class="kv"><span>Surface <b>${r.base} m²</b></span>${r.low !== '—' ? `<span>Sous 1,80 m <b>${r.low} m²</b></span><span>Total au sol <b>${areaTotal(r)} m²</b></span>` : ''}<span>Niveau <b>${lvl}</b></span></div><p>${r.text || ''}</p><div class="photos" id="room-photos"></div>`;
+  $('detail').innerHTML = `<h3>${r.name}</h3><div class="kv">${r.low !== '—' ? `<span>Surface au sol <b>${areaTotal(r)} m²</b></span><span>dont loi Carrez <b>${r.base} m²</b></span><span>sous 1,80 m <b>${r.low} m²</b></span>` : `<span>Surface <b>${r.base} m²</b></span>`}<span>Niveau <b>${lvl}</b></span></div><p>${r.text || ''}</p><div class="photos" id="room-photos"></div>`;
   thumbs($('room-photos'), PH[id] || []);
   if (fly && mode !== 'furnish' && VIEWPOINTS[id]) { visitRoom(id); return; }
   if (walk.on) { const py = (r.planes || []).find(p => p.ax === 'y'); teleport(r.lab[0], r.lab[1], py ? (py.dir > 0 ? Math.PI : 0) : undefined); return; }
@@ -1972,7 +1978,7 @@ const VIEWPOINTS = {
   sejour: [1250, 760, -Math.PI / 2 - 0.75], hall: [1000, 885, -Math.PI / 2], sdb1: [1080, 795, 0.25],
   ch1: [810, 872, 0.2], ch2: [755, 925, 0.95], dgt1: [935, 908, Math.PI / 2],
   bureau: [935, 1180, -Math.PI / 2 - 0.15], ch3: [645, 1172, Math.PI / 2 + 0.5], rgt: [715, 1092, 0.75], mezz: [690, 1000, Math.PI / 2],
-  dgt2: [800, 1170, Math.PI / 2], sdb2: [765, 1218, Math.PI + 0.2], balcon: [1640, 780, Math.PI]
+  dgt2: [800, 1170, Math.PI / 2], sdb2: [792, 1220, Math.PI + 0.2], balcon: [1640, 780, Math.PI]
 };
 function visitRoom(id){
   const v = VIEWPOINTS[id]; if (!v) return;
@@ -2116,7 +2122,7 @@ const TOUR_STEPS = [
   { t:'Escalier', x:"Escalier suspendu le long du mur, vers le niveau haut (+1,70 m).", path:[[1577,885],[1520,980],[1500,1096]], at:[1291,1096], sweep:0.15, dur:3, pitch:0.22 },
   { t:'Bureau / salon', x:"24 m² sous deux pans de toit. Coin cinéma : TV 65″ sur bras, toile 100″ enroulable, son Dolby Atmos 5.1.2 ; coin bureau près de la fenêtre.", path:[[1400,1096],[1291,1096],[1240,1100],[1264,1142],[1264,1240]], at:[1070,1160], sweep:1.3, dur:9, pitch:-0.06 },
   { t:'Dégagement du haut', x:"Il dessert la salle d'eau, la chambre 3 et le dressing.", path:[[1120,1262],[960,1240],[930,1172],[905,1172],[800,1172]], at:[700,1172], sweep:0.5, dur:4 },
-  { t:"Salle d'eau", x:"Douche d'angle vitrée, double vasque, WC, et le lave-linge sous le Velux.", path:[[767,1172],[767,1200],[775,1290]], at:[760,1410], sweep:1.2, dur:6, pitch:-0.22 },
+  { t:"Salle d'eau", x:"Douche d'angle vitrée, double vasque, WC, et le lave-linge sous le Velux.", path:[[793,1172],[793,1205],[785,1290]], at:[760,1410], sweep:1.2, dur:6, pitch:-0.22 },
   { t:'Chambre 3', x:"12,72 m², grande fenêtre à allège vitrée sur le parking, placards bas sous la pente sur toute la longueur.", path:[[767,1200],[767,1172],[690,1170],[655,1168],[590,1230]], at:[450,1150], sweep:1.1, dur:7, pitch:-0.06 },
   { t:'Rangement / dressing', x:"Dressing de 6,88 m², avec une échelle vers la mezzanine.", path:[[655,1168],[690,1150],[690,1102],[700,1092]], at:[575,1000], sweep:1.0, dur:5, pitch:-0.28 },
   { t:'Mezzanine', x:"Petite pièce sous le faîtage, au-dessus du dressing, éclairée par la fenêtre du pignon. Fin de la visite.", path:[[708,1095],[708,1000],[660,995]], at:[555,995], sweep:0.8, dur:7 },
@@ -2279,8 +2285,8 @@ $('m-furn').onclick = () => { if (walk.on) exitWalk(); setMode(mode === 'furnish
 const P2 = { on:false, vb:null, full:null, drag:null, sel:null };
 const P2_WALL = '#2b2f35', P2_TINT = { low:'#eef2f7', high:'#fbf4e6' };
 // sens d'ouverture des portes, relevé sur le plan : [paumelle côté a ou b, côté où s'ouvre le battant]
-const P2_SWING = { 'x765:884':['b',-1], 'y880:775':['a',-1], 'y815:1000':['a',-1], 'y950:1060':['b',-1], 'y1100:658':['a',-1],
-  'x655:1140':['a',-1], 'y1200:735':['b',1], 'x905:1144':['a',1] };
+const P2_SWING = { 'x765:869':['b',-1], 'y880:775':['a',-1], 'y815:1000':['a',-1], 'y950:1060':['b',-1], 'y1100:658':['b',-1],
+  'x655:1140':['a',-1], 'y1200:761':['b',1], 'x905:1144':['a',1] };
 const P2_LAB = { ch3:[535,1142], ch2:[663,760], ch1:[860,760], sejour:[1420,700], bureau:[1250,1230], sdb2:[805,1338], rgt:[620,1072], hall:[1080,850], sdb1:[1080,720] };
 const p2n = v => Math.round(v * 10) / 10;
 const p2fmt = v => v.toFixed(2).replace('.', ',');
@@ -2431,8 +2437,8 @@ function buildPlan2D(){
     const L = [{ k: r.small ? 'ns' : 'n', t: r.name }];
     if (r.id === 'balcon') L.push({ k:'a', t:'13,15 m²' });
     else {
-      L.push({ k:'a', t: p2fmt(areaNum(r.base)) + ' m²' });
-      if (r.low !== '—' && !r.small) L.push({ k:'s', t:'+ ' + p2fmt(areaNum(r.low)) + ' m² sous 1,80' });
+      L.push({ k:'a', t: p2fmt(areaNum(r.base) + (r.low !== '—' ? areaNum(r.low) : 0)) + ' m²' });
+      if (r.low !== '—' && !r.small) L.push({ k:'s', t:'dont ' + p2fmt(areaNum(r.base)) + ' m² Carrez' });
     }
     o.push(lab(x, y - (L.length - 1) * 8, L));
   }
