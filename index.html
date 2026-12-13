@@ -32,6 +32,7 @@ header .meta b{font-family:var(--f-num);font-weight:500;color:var(--ink)}
 .stage{position:relative;min-width:0;min-height:0;background:var(--scene)}
 #view{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none}
 .labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.wl{font:500 10px var(--f-num);color:var(--ink);background:color-mix(in srgb,var(--panel) 84%,transparent);border:1px solid color-mix(in srgb,var(--accent) 50%,transparent);border-radius:2px;padding:0 3px;white-space:nowrap;pointer-events:none}
 .lab{font-family:var(--f-ui);font-size:11.5px;line-height:1.2;text-align:center;color:var(--ink);
   background:color-mix(in srgb,var(--panel) 86%,transparent);border:1px solid var(--line);border-radius:3px;padding:2px 6px;white-space:nowrap}
 .lab small{display:block;font-family:var(--f-num);font-size:10.5px;color:var(--muted)}
@@ -167,6 +168,7 @@ aside h2{margin:0 0 8px;font-size:11px;font-weight:600;letter-spacing:.08em;text
 .p2-lab .n{font-size:16px;font-weight:600}.p2-lab .ns{font-size:12.5px;font-weight:600}
 .p2-lab .a{font-size:13px;font-family:var(--f-num)}.p2-lab .s{font-size:11.5px;fill:#5b646e}
 .p2-sc{font:12px var(--f-ui);fill:#1e2227}
+.p2-wl{font:500 10.5px var(--f-num);fill:#8a5a12;paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}
 .p2-item:hover polygon{stroke:#b9821a}
 .views{z-index:4}
 .stage.p2on .hint,.stage.p2on .labels{visibility:hidden}
@@ -230,6 +232,7 @@ aside h2{margin:0 0 8px;font-size:11px;font-weight:600;letter-spacing:.08em;text
       <div class="p2-bar">
         <label><input type="checkbox" id="p2-furn" checked> Mobilier</label>
         <label><input type="checkbox" id="p2-low" checked> Zones sous 1,80 m</label>
+        <label><input type="checkbox" id="p2-wl" checked> Longueur des murs</label>
         <span class="p2-key"><i class="k-low"></i>Niveau séjour</span><span class="p2-key"><i class="k-high"></i>Niveau haut</span>
         <span class="p2-key"><i class="k-hatch"></i>Sous 1,80 m</span><span class="p2-key"><i class="k-up"></i>En hauteur (mezzanine, Velux, meubles hauts)</span>
         <span class="p2-zoom"><button id="p2-out" aria-label="Dézoomer">−</button><button id="p2-in" aria-label="Zoomer">+</button><button id="p2-fit">Ajuster</button></span>
@@ -275,6 +278,7 @@ aside h2{margin:0 0 8px;font-size:11px;font-weight:600;letter-spacing:.08em;text
         <label class="tg"><input type="checkbox" id="t-low" checked>Zones sous 1,80 m (hors Carrez)</label>
         <label class="tg"><input type="checkbox" id="t-furn" checked>Mobilier actuel (indicatif)</label>
         <label class="tg"><input type="checkbox" id="t-lab" checked>Noms des pièces</label>
+        <label class="tg"><input type="checkbox" id="t-wl" checked>Longueur des murs</label>
         <label class="tg"><input type="checkbox" id="t-people">Une personne de 1,75 m dans chaque pièce</label>
         <label class="tg"><input type="checkbox" id="t-bldg" checked>Immeuble (étages inférieurs, façades)</label>
         <label class="tg"><input type="checkbox" id="t-roof">Toiture</label>
@@ -1888,6 +1892,34 @@ const bindT = (id, g) => { const f = () => g.visible = $(id).checked; $(id).addE
 bindT('t-ceil', G.ceil); bindT('t-low', G.low); bindT('t-furn', G.furn); bindT('t-people', G.people); bindT('t-bldg', G.bldg); bindT('t-roof', G.roof);
 $('t-toile').addEventListener('change', e => { SCREEN_DOWN = e.target.checked; rebuildAll(); });
 { const f = () => G.labels.children.forEach(c => c.visible = $('t-lab').checked); $('t-lab').addEventListener('change', f); f(); }
+
+// Longueur de chaque mur : face intérieure, d'angle à angle, affichée au pied du mur côté pièce (et sur le plan 2D)
+function wallSegs(){
+  const out = [];
+  for (const r of ROOMS.filter(r => r.walls !== false || r.id === 'balcon')) {
+    const n = r.poly.length;
+    for (let i = 0; i < n; i++) {
+      const a = r.poly[i], b = r.poly[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]) / S;
+      if (L < 0.25) continue;
+      let nx = -(b[1] - a[1]) / (L * S), ny = (b[0] - a[0]) / (L * S);
+      const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+      if (!inPoly(r.poly, mx + nx * 6, my + ny * 6)) { nx = -nx; ny = -ny; }
+      out.push({ r, a, b, L, mx, my, nx, ny, txt: L.toFixed(2).replace('.', ',') });
+    }
+  }
+  return out;
+}
+const WL = new THREE.Group(); scene.add(WL);
+for (const w of wallSegs()) {
+  const el = document.createElement('div'); el.className = 'wl'; el.textContent = w.txt + ' m';
+  const o = new CSS2DObject(el); o.position.set(X(w.mx + w.nx * 16), w.r.lvl + 0.08, Z(w.my + w.ny * 16)); WL.add(o);
+}
+function syncWL(src){
+  const on = $(src).checked; $('t-wl').checked = on; const p = $('p2-wl'); if (p) p.checked = on;
+  WL.children.forEach(c => c.visible = on);
+  if (window.__p2rebuild) window.__p2rebuild();
+}
+$('t-wl').addEventListener('change', () => syncWL('t-wl')); syncWL('t-wl');
 // Silhouettes de 1,75 m pour juger les hauteurs sous plafond (une par pièce, dans une zone dégagée)
 {
   const PEOPLE = { sejour:[1460, 930], hall:[1085, 885], sdb1:[1060, 700], ch1:[957, 760], ch2:[735, 780], dgt1:[875, 908],
@@ -2443,6 +2475,16 @@ function buildPlan2D(){
     o.push(lab(x, y - (L.length - 1) * 8, L));
   }
   o.push('</g>');
+  if ($('p2-wl').checked) {
+    o.push('<g pointer-events="none">');
+    for (const w of wallSegs()) {
+      let ang = Math.atan2(w.b[1] - w.a[1], w.b[0] - w.a[0]) * 180 / Math.PI;
+      if (ang > 90) ang -= 180; if (ang <= -90) ang += 180;
+      const tx = p2n(w.mx + w.nx * 9), ty = p2n(w.my + w.ny * 9);
+      o.push(`<text x="${tx}" y="${ty}" class="p2-wl" text-anchor="middle" dominant-baseline="central" transform="rotate(${p2n(ang)} ${tx} ${ty})">${w.txt}</text>`);
+    }
+    o.push('</g>');
+  }
   o.push(`<polygon id="p2-sel" points="" fill="none" stroke="var(--accent)" stroke-width="5" pointer-events="none"/>`);
   // échelle et nord
   const sx = bx0 + 60, sy = by1 - 52;
@@ -2486,7 +2528,8 @@ $('v-plan').addEventListener('click', () => {
 });
 document.querySelectorAll('.views button.mode').forEach(b => b.addEventListener('click', closePlan, true));
 $('room-pick').addEventListener('change', closePlan, true);
-$('p2-furn').addEventListener('change', buildPlan2D); $('p2-low').addEventListener('change', buildPlan2D);
+$('p2-furn').addEventListener('change', buildPlan2D); $('p2-wl').addEventListener('change', () => syncWL('p2-wl'));
+window.__p2rebuild = () => { if (P2.on) buildPlan2D(); }; $('p2-low').addEventListener('change', buildPlan2D);
 $('p2-in').onclick = () => p2zoom(0.8); $('p2-out').onclick = () => p2zoom(1.25); $('p2-fit').onclick = p2fit;
 {
   const svg = $('p2-svg');
